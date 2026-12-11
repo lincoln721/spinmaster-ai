@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpinMaster AI - Treinamento Avançado de Tênis de Mesa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- MediaPipe Pose & Hands Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .tab-btn.active {
+            background-color: #3b82f6;
+            color: #ffffff;
+            box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.4);
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+            aspect-ratio: 4/3;
+        }
+        #webcam, #output_canvas, #upload_canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+            object-fit: contain;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        /* Stick Figure Animation Canvas */
+        .demo-canvas {
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-blue-500 selection:text-white">
+
+    <!-- Header Navigation -->
+    <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-50 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchTab('movements')">
+                <div class="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-xl flex items-center justify-center font-bold text-xl text-white shadow-lg shadow-blue-500/30">
+                    🏓
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold bg-gradient-to-r from-blue-400 via-indigo-300 to-emerald-400 bg-clip-text text-transparent">SpinMaster AI</h1>
+                    <p class="text-xs text-slate-400">Biomecânica & Análise de IA para Tênis de Mesa</p>
+                </div>
+            </div>
+
+            <!-- Desktop Nav -->
+            <nav class="hidden md:flex space-x-1 bg-slate-800/60 p-1 rounded-xl border border-slate-700/50">
+                <button onclick="switchTab('movements')" id="tab-movements" class="tab-btn active px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center">
+                    <i data-lucide="book-open" class="w-4 h-4 mr-1.5"></i>Técnicas & Boneco 3D
+                </button>
+                <button onclick="switchTab('ai-camera')" id="tab-ai-camera" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center">
+                    <i data-lucide="camera" class="w-4 h-4 mr-1.5"></i>Câmera IA ao Vivo
+                </button>
+                <button onclick="switchTab('media-analysis')" id="tab-media-analysis" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center">
+                    <i data-lucide="upload-cloud" class="w-4 h-4 mr-1.5"></i>Analisar Foto/Vídeo
+                </button>
+                <button onclick="switchTab('drills')" id="tab-drills" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center">
+                    <i data-lucide="target" class="w-4 h-4 mr-1.5"></i>Treinos Práticos
+                </button>
+                <button onclick="switchTab('angles-guide')" id="tab-angles-guide" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center">
+                    <i data-lucide="compass" class="w-4 h-4 mr-1.5"></i>Física dos Ângulos
+                </button>
+            </nav>
+
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span class="w-2 h-2 mr-1.5 bg-emerald-400 rounded-full animate-pulse"></span>
+                    MediaPipe AI On-Device
+                </span>
+            </div>
+        </div>
+
+        <!-- Mobile Navigation -->
+        <div class="md:hidden flex justify-around bg-slate-900 border-t border-slate-800 py-2.5 px-1 overflow-x-auto text-[11px]">
+            <button onclick="switchTab('movements')" class="text-slate-300 flex flex-col items-center px-2">
+                <i data-lucide="book-open" class="w-4 h-4 mb-0.5"></i>Técnicas
+            </button>
+            <button onclick="switchTab('ai-camera')" class="text-blue-400 flex flex-col items-center px-2">
+                <i data-lucide="camera" class="w-4 h-4 mb-0.5"></i>Câmera IA
+            </button>
+            <button onclick="switchTab('media-analysis')" class="text-slate-300 flex flex-col items-center px-2">
+                <i data-lucide="upload-cloud" class="w-4 h-4 mb-0.5"></i>Upload
+            </button>
+            <button onclick="switchTab('drills')" class="text-slate-300 flex flex-col items-center px-2">
+                <i data-lucide="target" class="w-4 h-4 mb-0.5"></i>Treinos
+            </button>
+            <button onclick="switchTab('angles-guide')" class="text-slate-300 flex flex-col items-center px-2">
+                <i data-lucide="compass" class="w-4 h-4 mb-0.5"></i>Ângulos
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ================= SEÇÃO: MOVIMENTOS & BONECO DEMONSTRATIVO ================= -->
+        <section id="section-movements" class="space-y-6">
+            <div class="bg-gradient-to-r from-blue-900/40 via-slate-900 to-indigo-900/30 border border-blue-500/20 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white mb-1">Biblioteca Biomecânica & Demonstrações Animadas</h2>
+                    <p class="text-slate-300 text-sm max-w-2xl">
+                        Aprenda a mecânica exata dos golpes profissionais com **bonecos 2D/3D interativos** mostrando a trajetória do braço, centro de gravidade e batida.
+                    </p>
+                </div>
+                <div class="flex items-center space-x-2 bg-slate-800/80 p-2 rounded-xl border border-slate-700 text-xs">
+                    <span class="text-slate-400">Modo de Animação:</span>
+                    <span class="text-emerald-400 font-bold flex items-center">
+                        <i data-lucide="play-circle" class="w-3.5 h-3.5 mr-1"></i> Loop 60FPS
+                    </span>
+                </div>
+            </div>
+
+            <!-- Grid de Movimentos -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="movements-grid">
+                <!-- Injected via JavaScript -->
+            </div>
+        </section>
+
+        <!-- ================= SEÇÃO: CÂMERA IA VISION COACH AO VIVO ================= -->
+        <section id="section-ai-camera" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Coluna Esquerda: Câmera & Visualizador de Pose -->
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center shadow-xl">
+                        <div class="w-full flex flex-wrap justify-between items-center gap-2 mb-4">
+                            <div>
+                                <h3 class="font-semibold text-lg text-white flex items-center">
+                                    <i data-lucide="video" class="w-5 h-5 mr-2 text-blue-400"></i> Análise Biomecânica em Tempo Real
+                                </h3>
+                                <p class="text-xs text-slate-400">Fique a 1.5m da câmera exibindo tronco e braço dominante.</p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <label class="text-xs text-slate-300 font-medium">Golpe Alvo:</label>
+                                <select id="selected-stroke-ai" onchange="updateTargetStroke()" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2 font-semibold outline-none focus:border-blue-500">
+                                    <option value="forehand_drive">Forehand Drive (Batida Direita)</option>
+                                    <option value="backhand_drive">Backhand Drive (Batida Esquerda)</option>
+                                    <option value="forehand_loop">Forehand Loop (Topspin)</option>
+                                    <option value="push">Push / Cozinhada (Corte)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Video / Canvas Display -->
+                        <div class="canvas-container overflow-hidden rounded-xl border border-slate-700 bg-slate-950 flex items-center justify-center">
+                            <video id="webcam" playsinline class="hidden"></video>
+                            <canvas id="output_canvas" width="640" height="480"></canvas>
+                            <div id="camera-placeholder" class="text-center p-6 space-y-3 z-10">
+                                <div class="w-16 h-16 bg-blue-600/20 text-blue-400 rounded-2xl flex items-center justify-center mx-auto border border-blue-500/30">
+                                    <i data-lucide="camera" class="w-8 h-8"></i>
+                                </div>
+                                <div>
+                                    <p class="text-base font-bold text-white">Detecção por Visão Computacional</p>
+                                    <p class="text-xs text-slate-400 max-w-sm mt-1">A IA processa o esqueleto humano (ombro, cotovelo, punho, quadril e joelho) para validar a execução.</p>
+                                </div>
+                                <button onclick="startCamera()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-6 py-3 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center mx-auto">
+                                    <i data-lucide="power" class="w-4 h-4 mr-2"></i> Ligar Câmera de Análise
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Controls & Status -->
+                        <div class="w-full mt-4 flex items-center justify-between text-xs text-slate-400">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-3 h-3 rounded-full bg-red-500 inline-block" id="status-dot"></span>
+                                <span id="status-text" class="font-medium">Câmera Desativada</span>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <button onclick="toggleSkeletonLines()" class="text-slate-300 hover:text-white flex items-center">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5 mr-1"></i> Linhas de Esqueleto
+                                </button>
+                                <button onclick="stopCamera()" class="text-red-400 hover:text-red-300 font-semibold">Desligar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Coluna Direita: Diagnostics & Feedback -->
+                <div class="space-y-4">
+                    <div class="glass rounded-2xl p-5 border border-slate-700/60 space-y-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center">
+                            <i data-lucide="activity" class="w-4 h-4 mr-2"></i> Diagnóstico da IA
+                        </h4>
+
+                        <!-- Card de Qualidade / Score -->
+                        <div id="ai-feedback-box" class="p-4 rounded-xl bg-slate-800/80 border border-slate-700 text-center transition-all">
+                            <span class="text-xs text-slate-400 uppercase font-semibold">Status do Movimento</span>
+                            <div class="text-3xl font-extrabold text-slate-200 mt-1" id="posture-score">---</div>
+                            <p class="text-xs text-slate-300 mt-2 font-medium" id="posture-hint">Posicione-se em frente à câmera para receber avaliação técnica instantânea.</p>
+                        </div>
+
+                        <!-- Métricas de Ângulos Medidos -->
+                        <div class="space-y-3">
+                            <!-- Ângulo Cotovelo -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300">Ângulo do Cotovelo</span>
+                                    <span class="text-blue-400 font-bold" id="elbow-angle-val">0°</span>
+                                </div>
+                                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                                    <div id="elbow-bar" class="bg-blue-500 h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+                                </div>
+                                <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                                    <span>Flexionado (40°)</span>
+                                    <span id="elbow-target-hint" class="font-semibold text-slate-300">Alvo: 70° - 110°</span>
+                                    <span>Estendido (170°)</span>
+                                </div>
+                            </div>
+
+                            <!-- Flexão de Joelhos / Centro de Gravidade -->
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300">Base / Flexão de Joelho</span>
+                                    <span class="text-emerald-400 font-bold" id="knee-angle-val">0°</span>
+                                </div>
+                                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                                    <div id="knee-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+                                </div>
+                                <span class="text-[10px] text-slate-400">Joelhos levemente dobrados mantêm o equilíbrio dinâmico.</span>
+                            </div>
+
+                            <!-- Checklist Técnico Inteligente -->
+                            <div class="pt-3 border-t border-slate-800">
+                                <span class="text-xs font-semibold text-slate-200 block mb-2 flex items-center">
+                                    <i data-lucide="check-square" class="w-3.5 h-3.5 mr-1 text-emerald-400"></i> Recomendações em Tempo Real:
+                                </span>
+                                <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4" id="ai-checklist">
+                                    <li>Mantenha o braço livre próximo ao peito para balanceamento.</li>
+                                    <li>Rotacione o tronco e use as pernas para empurrar o movimento.</li>
+                                    <li>Finalize o movimento próximo à altura da testa.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SEÇÃO: UPLOAD DE MÍDIA (FOTO / VÍDEO DO USUÁRIO) ================= -->
+        <section id="section-media-analysis" class="hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <div class="max-w-3xl">
+                    <h2 class="text-2xl font-bold text-white mb-1">Análise por Upload de Vídeo ou Foto</h2>
+                    <p class="text-slate-300 text-sm">
+                        Envie uma foto ou vídeo jogando para passar pelo scanner biomecânico da IA. Medimos os ângulos do seu movimento mesmo sem câmera ao vivo.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Dropzone / Player -->
+                <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col items-center">
+                    
+                    <div class="w-full mb-4 flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-300 uppercase">Arquivo de Mídia do Usuário</span>
+                        <input type="file" id="media-file-input" accept="image/*,video/*" class="hidden" onchange="handleMediaUpload(event)">
+                        <button onclick="document.getElementById('media-file-input').click()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold px-4 py-2 rounded-xl flex items-center">
+                            <i data-lucide="upload" class="w-4 h-4 mr-1.5"></i> Escolher Foto ou Vídeo
+                        </button>
+                    </div>
+
+                    <div class="canvas-container overflow-hidden rounded-xl border border-slate-800 bg-slate-950 flex items-center justify-center min-h-[320px]">
+                        <img id="upload-img-preview" class="hidden absolute top-0 left-0 w-full h-full object-contain">
+                        <video id="upload-video-preview" controls class="hidden absolute top-0 left-0 w-full h-full object-contain"></video>
+                        <canvas id="upload_canvas" width="640" height="480"></canvas>
+                        
+                        <div id="upload-placeholder" class="text-center p-8 space-y-3">
+                            <i data-lucide="file-video" class="w-12 h-12 text-slate-600 mx-auto"></i>
+                            <p class="text-sm font-semibold text-slate-300">Nenhuma foto ou vídeo carregado</p>
+                            <p class="text-xs text-slate-400 max-w-xs mx-auto">Formatos suportados: MP4, MOV, PNG, JPG. A IA analisará o primeiro plano e traçará a angulação.</p>
+                            <button onclick="document.getElementById('media-file-input').click()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-lg shadow-blue-600/30 transition-all">
+                                Carregar Arquivo
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="media-controls" class="w-full mt-4 flex items-center justify-between text-xs text-slate-400 hidden">
+                        <button onclick="analyzeUploadedFrame()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-xl flex items-center">
+                            <i data-lucide="scan" class="w-4 h-4 mr-1.5"></i> Processar Quadro com IA
+                        </button>
+                        <span id="upload-status" class="text-slate-300 italic">Arquivo pronto para processar.</span>
+                    </div>
+                </div>
+
+                <!-- Resultado do Upload -->
+                <div class="space-y-4">
+                    <div class="glass rounded-2xl p-5 border border-slate-700 space-y-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center">
+                            <i data-lucide="file-check" class="w-4 h-4 mr-2"></i> Relatório de Mídia
+                        </h4>
+                        
+                        <div class="bg-slate-800/80 p-4 rounded-xl border border-slate-700 text-xs space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">Cotovelo Detectado:</span>
+                                <span id="upload-elbow-val" class="font-bold text-white">---</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">Flexão de Perna:</span>
+                                <span id="upload-knee-val" class="font-bold text-white">---</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">Nota da Postura:</span>
+                                <span id="upload-score-val" class="font-bold text-emerald-400">---</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <span class="text-xs font-bold text-slate-300 block">Diagnóstico Detalhado:</span>
+                            <p id="upload-feedback-text" class="text-xs text-slate-400 leading-relaxed">
+                                Envie uma foto executando o Forehand Drive ou Backhand para ver o desenho da linha de postura e receber a análise técnica de angulação.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SEÇÃO: ROTINA DE TREINOS PRÁTICOS ================= -->
+        <section id="section-drills" class="hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex justify-between items-center flex-wrap gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white mb-1">Programas de Treinamento Diário</h2>
+                    <p class="text-slate-300 text-sm">
+                        Exercícios práticos de mesa para criar **memória muscular acelerada** e consistência em jogos reais.
+                    </p>
+                </div>
+                <div class="bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700 text-xs flex items-center space-x-2">
+                    <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i>
+                    <span class="text-slate-300">Duração média: 25 a 35 min/dia</span>
+                </div>
+            </div>
+
+            <!-- Níveis -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Iniciante -->
+                <div class="bg-slate-900 border border-slate-800 hover:border-blue-500/50 rounded-2xl p-5 transition-all flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">Semana 1 - 2</span>
+                            <i data-lucide="shield" class="w-5 h-5 text-blue-400"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-1">Fundamentos & Controle de Mesa</h3>
+                        <p class="text-xs text-slate-400 mb-4">Garantir a bola na mesa com profundidade constante e ritmo.</p>
+                        <ul class="text-xs text-slate-300 space-y-2">
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-blue-400 mr-2 shrink-0"></i> 100 Trocas de Forehand Drive Cruzado</li>
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-blue-400 mr-2 shrink-0"></i> 100 Trocas de Backhand Drive Reto</li>
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-blue-400 mr-2 shrink-0"></i> 50 Saques Baixos sem Efeito</li>
+                        </ul>
+                    </div>
+                    <button onclick="startRoutine('iniciante')" class="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2.5 rounded-xl border border-slate-700">Iniciar Série de 2 min</button>
+                </div>
+
+                <!-- Intermediário -->
+                <div class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-5 transition-all flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Semana 3 - 4</span>
+                            <i data-lucide="zap" class="w-5 h-5 text-emerald-400"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-1">Transições & Topspin Ofensivo</h3>
+                        <p class="text-xs text-slate-400 mb-4">Abertura de efeito contra bola cortada e trocas de perna rápidas.</p>
+                        <ul class="text-xs text-slate-300 space-y-2">
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-emerald-400 mr-2 shrink-0"></i> Drill Falkenberg (1 Backhand + 1 Forehand Meio + 1 Forehand Canto)</li>
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-emerald-400 mr-2 shrink-0"></i> 50 Aberturas de Topspin contra Push Defensivo</li>
+                        </ul>
+                    </div>
+                    <button onclick="startRoutine('intermediario')" class="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2.5 rounded-xl border border-slate-700">Iniciar Série de 2 min</button>
+                </div>
+
+                <!-- Avançado -->
+                <div class="bg-slate-900 border border-slate-800 hover:border-purple-500/50 rounded-2xl p-5 transition-all flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">Competitivo</span>
+                            <i data-lucide="flame" class="w-5 h-5 text-purple-400"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-1">Counter-Spin & Reação Rápida</h3>
+                        <p class="text-xs text-slate-400 mb-4">Contra-ataque sobre a mesa e finalização de terceira bola.</p>
+                        <ul class="text-xs text-slate-300 space-y-2">
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-purple-400 mr-2 shrink-0"></i> Banana Flick de Backhand em Saque Curto</li>
+                            <li class="flex items-start"><i data-lucide="check-circle2" class="w-4 h-4 text-purple-400 mr-2 shrink-0"></i> Block Ativo de Meia Distância</li>
+                        </ul>
+                    </div>
+                    <button onclick="startRoutine('avancado')" class="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2.5 rounded-xl border border-slate-700">Iniciar Série de 2 min</button>
+                </div>
+            </div>
+
+            <!-- Cronômetro Prático Integrado -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4 shadow-xl">
+                <h3 class="text-base font-bold text-white flex items-center justify-center">
+                    <i data-lucide="timer" class="w-5 h-5 mr-2 text-blue-400"></i> Temporizador Inteligente de Séries
+                </h3>
+                <div class="text-5xl font-extrabold text-blue-400 font-mono tracking-tight" id="timer-display">02:00</div>
+                <div class="flex justify-center space-x-3">
+                    <button onclick="toggleTimer()" id="timer-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-6 py-2.5 rounded-xl shadow-lg shadow-emerald-600/30 transition-all">
+                        Iniciar Exercício
+                    </button>
+                    <button onclick="resetTimer()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs px-4 py-2.5 rounded-xl border border-slate-700">
+                        Resetar
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SEÇÃO: FÍSICA DOS ÂNGULOS & SIMULADOR ================= -->
+        <section id="section-angles-guide" class="hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <h2 class="text-2xl font-bold text-white mb-1">Ciência dos Ângulos & Trajetória da Bola</h2>
+                <p class="text-slate-300 text-sm">
+                    No tênis de mesa, uma inclinação de **5 graus** a mais ou a menos determina se a bola bate na rede ou sai pela linha de fundo.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Fechada -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                    <div class="w-10 h-10 bg-red-500/10 rounded-xl border border-red-500/30 flex items-center justify-center font-bold text-red-400 text-lg">
+                        ↘️
+                    </div>
+                    <h3 class="text-base font-bold text-white">Raquete Fechada (30° - 60°)</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        A borracha aponta levemente para baixo. Essencial para golpear bolas com efeito de topspin ou cortadas altas.
+                    </p>
+                </div>
+                <!-- Neutra -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                    <div class="w-10 h-10 bg-amber-500/10 rounded-xl border border-amber-500/30 flex items-center justify-center font-bold text-amber-400 text-lg">
+                        ➡️
+                    </div>
+                    <h3 class="text-base font-bold text-white">Raquete Neutra (80° - 90°)</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Face perpendicular à mesa. Utilizada em batidas retas de velocidade (Flat Hits) e bloqueios rápidos.
+                    </p>
+                </div>
+                <!-- Aberta -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                    <div class="w-10 h-10 bg-emerald-500/10 rounded-xl border border-emerald-500/30 flex items-center justify-center font-bold text-emerald-400 text-lg">
+                        ↗️
+                    </div>
+                    <h3 class="text-base font-bold text-white">Raquete Aberta (100° - 130°)</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Face voltada para cima. Usada na cozinhada (Push) para raspar a bola por baixo e criar efeito de corte (Backspin).
+                    </p>
+                </div>
+            </div>
+
+            <!-- Interactive Angle Trajectory Simulator -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                <h3 class="text-lg font-bold text-white">Simulador de Trajetória da Bola conforme Inclinação</h3>
+                
+                <div class="flex flex-col md:flex-row items-center gap-6">
+                    <div class="w-full md:w-1/2 space-y-4">
+                        <label class="text-xs text-slate-300 font-medium block">
+                            Ajuste de Ângulo da Raquete: <span id="angle-slider-val" class="text-blue-400 font-bold">45° (Fechada)</span>
+                        </label>
+                        <input type="range" id="angle-range" min="20" max="140" value="45" oninput="updateAngleSim(this.value)" class="w-full accent-blue-500 cursor-pointer">
+
+                        <div class="p-4 bg-slate-800/80 rounded-xl text-xs space-y-2 border border-slate-700">
+                            <span class="font-bold text-slate-200">Previsão da Trajetória:</span>
+                            <p id="sim-outcome" class="text-emerald-400 font-semibold">
+                                Ângulo ideal de Topspin. A bola faz um arco perfeito sobre a rede e mergulha na mesa adversária.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <!-- SVG Trajectory Canvas -->
+                    <div class="w-full md:w-1/2 bg-slate-950 border border-slate-800 rounded-xl h-52 flex items-center justify-center relative overflow-hidden">
+                        <svg id="trajectory-svg" class="w-full h-full" viewBox="0 0 300 150">
+                            <!-- Mesa de Tênis de Mesa (Azul) -->
+                            <rect x="20" y="125" width="260" height="8" fill="#1d4ed8" rx="2"/>
+                            <!-- Linha central e pernas da mesa -->
+                            <line x1="20" y1="133" x2="20" y2="148" stroke="#475569" stroke-width="3"/>
+                            <line x1="280" y1="133" x2="280" y2="148" stroke="#475569" stroke-width="3"/>
+                            <!-- Rede -->
+                            <line x1="150" y1="95" x2="150" y2="125" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="2,2"/>
+                            <!-- Trajetória da Bola -->
+                            <path id="ball-path" d="M 30 110 Q 150 20 270 125" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+                            <!-- Raquete Icon -->
+                            <g id="racket-icon" transform="translate(30,110) rotate(-45)">
+                                <rect x="-4" y="-14" width="8" height="28" rx="3" fill="#ef4444"/>
+                                <line x1="0" y1="14" x2="0" y2="24" stroke="#78350f" stroke-width="4"/>
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal para Detalhes de Técnicas -->
+    <div id="movement-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 relative max-h-[90vh] overflow-y-auto shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <!-- Script Principal da Aplicação -->
+    <script>
+        // Data Store dos Movimentos de Tênis de Mesa
+        const movementsData = [
+            {
+                id: 'forehand_drive',
+                title: 'Forehand Drive (Batida de Direita)',
+                type: 'Ataque Base',
+                difficulty: 'Iniciante / Essencial',
+                angleIdeal: '60° - 75° (Moderadamente Fechada)',
+                shortDesc: 'O golpe fundamental ofensivo. Velocidade com arco seguro sobre a rede.',
+                fullDesc: 'O Forehand Drive transfere energia da rotação do quadril e tronco para a raquete, finalizando perto da sobrancelha.',
+                steps: [
+                    'Pés paralelos e joelhos flexionados, ligeiramente mais abertos que a largura dos ombros.',
+                    'Gire o tronco para a direita recuando a raquete na altura da cintura.',
+                    'Atingir a bola no topo do quique à frente do corpo com aceleração fluida.',
+                    'Feche o movimento trazendo a mão em direção à sobrancelha oposta.'
+                ],
+                commonMistakes: [
+                    'Bater usando apenas o braço sem mover o tronco.',
+                    'Manter o cotovelo totalmente rígido ou colado no corpo.'
+                ]
+            },
+            {
+                id: 'backhand_drive',
+                title: 'Backhand Drive (Batida de Esquerda)',
+                type: 'Ataque Base',
+                difficulty: 'Iniciante / Essencial',
+                angleIdeal: '70° - 80°',
+                shortDesc: 'Movimento compacto executado na frente do corpo com rotação do antebraço.',
+                fullDesc: 'O Backhand Drive utiliza o cotovelo como ponto pivô fixo. O antebraço realiza o movimento de mola.',
+                steps: [
+                    'Posicione o peito voltado de frente para a mesa.',
+                    'Traga a raquete na altura do umbigo com cotovelo posicionado a 90°.',
+                    'Empurre o antebraço para frente acelerando suavemente.',
+                    'Siga com a raquete apontando para a zona desejada da mesa.'
+                ],
+                commonMistakes: [
+                    'Levantar a asa do cotovelo durante a batida.',
+                    'Bater atrasado quando a bola já está caindo.'
+                ]
+            },
+            {
+                id: 'forehand_loop',
+                title: 'Forehand Loop (Topspin)',
+                type: 'Ofensivo Avançado',
+                difficulty: 'Intermediário',
+                angleIdeal: '35° - 50° (Fechada para Raspagem)',
+                shortDesc: 'Aplica altíssima rotação para a bola cair rápido na mesa do adversário.',
+                fullDesc: 'Em vez de bater seco na bola, a borracha da raquete deve raspar a superfície da bolinha de baixo para cima.',
+                steps: [
+                    'Abaixe a raquete abaixo da linha da mesa flexionando as pernas.',
+                    'Dispare de baixo para cima acelerando explosivamente o antebraço.',
+                    'Sinta a bola ser raspada na borracha no quadrante superior.',
+                    'Empurre o chão com as pernas na subida do golpe.'
+                ],
+                commonMistakes: [
+                    'Bater chapado sem gerar raspagem (Spin).',
+                    'Não usar a elevação das pernas.'
+                ]
+            },
+            {
+                id: 'push',
+                title: 'Push / Cozinhada (Corte Defensivo)',
+                type: 'Controle / Defesa',
+                difficulty: 'Iniciante / Intermediário',
+                angleIdeal: '110° - 130° (Aberta)',
+                shortDesc: 'Resposta defensiva para saques curtos aplicando efeito de corte.',
+                fullDesc: 'Utilizado para devolver bolas curtas na rede com rotação contrária (Backspin).',
+                steps: [
+                    'Dê um passo à frente com o pé dominante para entrar sob a mesa.',
+                    'Abra a raquete com a face voltada para cima.',
+                    'Raspe delicadamente por baixo da bola assim que ela quica.',
+                    'Recue imediatamente para a postura base.'
+                ],
+                commonMistakes: [
+                    'Bater muito forte e fazer a bola subir alto.',
+                    'Ficar longe da mesa sem dar o passo curto de aproximação.'
+                ]
+            },
+            {
+                id: 'flick',
+                title: 'Banana Flick (Ataque de Sobre-Mesa)',
+                type: 'Técnica Moderna',
+                difficulty: 'Avançado',
+                angleIdeal: 'Variável (Pulso Flexionado)',
+                shortDesc: 'Ataque de Backhand rápido executado em cima de saques curtos.',
+                fullDesc: 'Uma das técnicas mais importantes do tênis de mesa moderno para neutralizar o saque curto do adversário.',
+                steps: [
+                    'Projete o cotovelo para dentro da mesa sobre a bola.',
+                    'Flexione o punho apontando a ponta da raquete para o seu próprio corpo.',
+                    'Chicoteie o punho para fora criando topspin lateral.'
+                ],
+                commonMistakes: [
+                    'Rigidez excessiva no pulso.',
+                    'Executar sem entrar com o corpo sobre a mesa.'
+                ]
+            },
+            {
+                id: 'chop',
+                title: 'Chop (Corte Longo Defensivo)',
+                type: 'Defesa Clássica',
+                difficulty: 'Intermediário / Avançado',
+                angleIdeal: '120° - 140°',
+                shortDesc: 'Corte descendente à meia distância para neutralizar ataques potentes.',
+                fullDesc: 'Golpe amplo que transforma um ataque forte do adversário em uma bola pesada com corte (Backspin).',
+                steps: [
+                    'Recue 2 a 3 metros da mesa.',
+                    'Inicie o golpe na altura dos ombros e desça até os joelhos.',
+                    'Raspe por baixo da bola absorvendo a velocidade incidente.'
+                ],
+                commonMistakes: [
+                    'Fazer o movimento muito perto da mesa.',
+                    'Interromper a descida do braço antes do tempo.'
+                ]
+            }
+        ];
+
+        // Animação dos Bonecos Demonstrativos (Drawing animated stick figures on Canvas)
+        const demoAnimations = {};
+
+        function initDemoCanvas(strokeId) {
+            const canvas = document.getElementById(`demo-canvas-${strokeId}`);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let frame = 0;
+
+            function drawStickFigure() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Dimensões do canvas demo: 280 x 160
+                const centerX = 120;
+                const centerY = 90;
+
+                // Parâmetros de tempo do ciclo de movimento
+                frame = (frame + 1) % 120;
+                const progress = Math.sin((frame / 120) * Math.PI * 2);
+
+                // Cálculo biomecânico da animação do boneco dependendo do golpe
+                let armAngle = 0;
+                let kneeBend = 0;
+                let racketX = 0, racketY = 0;
+
+                if (strokeId === 'forehand_drive' || strokeId === 'forehand_loop') {
+                    armAngle = progress * 40; // Oscilação do braço
+                    kneeBend = Math.abs(progress) * 10;
+                    racketX = centerX + 40 + Math.cos(progress * 1.5) * 25;
+                    racketY = centerY - 10 + Math.sin(progress * 1.5) * 35;
+                } else if (strokeId === 'backhand_drive' || strokeId === 'flick') {
+                    armAngle = -20 + progress * 35;
+                    racketX = centerX - 15 + (progress + 1) * 25;
+                    racketY = centerY - 5 - Math.abs(progress) * 20;
+                } else { // Push ou Chop
+                    armAngle = 10 - progress * 25;
+                    racketX = centerX + 10 + progress * 20;
+                    racketY = centerY + 15 + progress * 15;
+                }
+
+                // Desenhar mesa simples no fundo
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(140, 130);
+                ctx.lineTo(270, 130);
+                ctx.stroke();
+
+                // Cabeça
+                ctx.fillStyle = '#60a5fa';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY - 50, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tronco
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY - 40);
+                ctx.lineTo(centerX, centerY);
+                ctx.stroke();
+
+                // Pernas (com inclinação dinâmica)
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(centerX - 20, centerY + 35 + kneeBend);
+                ctx.lineTo(centerX - 25, centerY + 65);
+
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(centerX + 20, centerY + 35 + kneeBend);
+                ctx.lineTo(centerX + 25, centerY + 65);
+                ctx.stroke();
+
+                // Braço Não-Dominante (Equilíbrio)
+                ctx.strokeStyle = '#64748b';
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY - 35);
+                ctx.lineTo(centerX - 25, centerY - 20);
+                ctx.lineTo(centerX - 35, centerY - 35);
+                ctx.stroke();
+
+                // Braço Dominante (Golpe)
+                ctx.strokeStyle = '#3b82f6';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY - 35);
+                const elbowX = centerX + 20;
+                const elbowY = centerY - 20 + armAngle * 0.3;
+                ctx.lineTo(elbowX, elbowY);
+                ctx.lineTo(racketX, racketY);
+                ctx.stroke();
+
+                // Raquete
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(racketX, racketY, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Trajetória pontilhada da bolinha
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.arc(racketX + 5, racketY - 5, 4, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                demoAnimations[strokeId] = requestAnimationFrame(drawStickFigure);
+            }
+
+            drawStickFigure();
+        }
+
+        // Renderizar lista de movimentos na página
+        function renderMovements() {
+            const grid = document.getElementById('movements-grid');
+            grid.innerHTML = movementsData.map(m => `
+                <div class="bg-slate-900 border border-slate-800 hover:border-blue-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:shadow-xl hover:shadow-blue-500/5 group">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-md text-[10px] uppercase tracking-wider font-extrabold bg-blue-500/10 text-blue-400 border border-blue-500/20">${m.type}</span>
+                            <span class="text-xs text-slate-400 font-medium">${m.difficulty}</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white group-hover:text-blue-400 transition-colors mb-1">${m.title}</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed mb-3">${m.shortDesc}</p>
+                        
+                        <!-- Boneco Demonstrativo Animado (Canvas) -->
+                        <div class="w-full bg-slate-950 border border-slate-800 rounded-xl mb-4 overflow-hidden flex items-center justify-center">
+                            <canvas id="demo-canvas-${m.id}" width="280" height="150" class="demo-canvas w-full h-36"></canvas>
+                        </div>
+
+                        <div class="bg-slate-950/60 rounded-xl p-3 border border-slate-800 mb-4 text-xs">
+                            <span class="text-slate-400 block font-medium">Ângulo Recomendado:</span>
+                            <div class="text-emerald-400 font-bold mt-0.5">${m.angleIdeal}</div>
+                        </div>
+                    </div>
+                    
+                    <button onclick="openModal('${m.id}')" class="w-full bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white font-semibold text-xs py-2.5 rounded-xl transition-all border border-slate-700 hover:border-blue-500 flex items-center justify-center space-x-2">
+                        <span>Ver Passo a Passo Detalhado</span>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+
+            // Inicializar animações dos bonecos
+            movementsData.forEach(m => initDemoCanvas(m.id));
+        }
+
+        // Navegação por Abas
+        function switchTab(tabId) {
+            const tabs = ['movements', 'ai-camera', 'media-analysis', 'drills', 'angles-guide'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`section-${t}`);
+                if (section) section.classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                if (btn) btn.classList.remove('active');
+            });
+
+            document.getElementById(`section-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) activeBtn.classList.add('active');
+        }
+
+        // Modal de Movimento
+        function openModal(id) {
+            const item = movementsData.find(m => m.id === id);
+            if (!item) return;
+
+            const content = document.getElementById('modal-content');
+            content.innerHTML = `
+                <div class="space-y-4">
+                    <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">${item.type}</span>
+                    <h2 class="text-2xl font-bold text-white">${item.title}</h2>
+                    <p class="text-xs text-slate-300 leading-relaxed">${item.fullDesc}</p>
+
+                    <div class="border-t border-slate-800 pt-3">
+                        <h4 class="text-sm font-bold text-blue-400 mb-2">Passo a Passo da Biomecânica:</h4>
+                        <ol class="space-y-2 text-xs text-slate-300">
+                            ${item.steps.map((step, idx) => `
+                                <li class="flex items-start">
+                                    <span class="w-5 h-5 rounded-full bg-blue-600/30 text-blue-400 border border-blue-500/40 text-[10px] font-bold flex items-center justify-center mr-2.5 shrink-0">${idx + 1}</span>
+                                    <span>${step}</span>
+                                </li>
+                            `).join('')}
+                        </ol>
+                    </div>
+
+                    <div class="border-t border-slate-800 pt-3">
+                        <h4 class="text-sm font-bold text-red-400 mb-2">Erros Biomecânicos Comuns:</h4>
+                        <ul class="list-disc pl-5 text-xs text-slate-400 space-y-1">
+                            ${item.commonMistakes.map(err => `<li>${err}</li>`).join('')}
+                        </ul>
+                    </div>
+
+                    <div class="pt-4 flex justify-end space-x-3">
+                        <button onclick="closeModal()" class="bg-slate-800 text-slate-300 font-semibold text-xs px-4 py-2.5 rounded-xl border border-slate-700">Fechar</button>
+                        <button onclick="closeModal(); switchTab('ai-camera');" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs px-5 py-2.5 rounded-xl flex items-center">
+                            <i data-lucide="camera" class="w-4 h-4 mr-1.5"></i> Testar na Câmera IA
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('movement-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('movement-modal').classList.add('hidden');
+        }
+
+        // Simulador de Trajetória e Ângulos
+        function updateAngleSim(val) {
+            document.getElementById('angle-slider-val').innerText = `${val}°`;
+            const outcome = document.getElementById('sim-outcome');
+            const path = document.getElementById('ball-path');
+            const racket = document.getElementById('racket-icon');
+
+            racket.setAttribute('transform', `translate(30,110) rotate(-${val})`);
+
+            if (val < 45) {
+                outcome.innerText = 'Raquete MUITO FECHADA. A bola colidirá diretamente na REDE.';
+                outcome.className = 'text-red-400 font-semibold';
+                path.setAttribute('d', 'M 30 110 Q 90 100 148 118');
+            } else if (val >= 45 && val <= 75) {
+                outcome.innerText = 'Ângulo IDEAL para Topspin/Ataque. Trajetória com curva perfeita e queda rápida na mesa.';
+                outcome.className = 'text-emerald-400 font-semibold';
+                path.setAttribute('d', 'M 30 110 Q 150 20 270 125');
+            } else if (val > 75 && val <= 100) {
+                outcome.innerText = 'Raquete Neutra/Batida Seca. Bola rápida com pouca margem de altura em relação à rede.';
+                outcome.className = 'text-amber-400 font-semibold';
+                path.setAttribute('d', 'M 30 110 Q 140 50 280 90');
+            } else {
+                outcome.innerText = 'Raquete ABERTA. Ideal para Push (cozinhada). Se aplicada força, a bola sairá FORA da mesa.';
+                outcome.className = 'text-blue-400 font-semibold';
+                path.setAttribute('d', 'M 30 110 Q 160 10 320 60');
+            }
+        }
+
+        // Cronômetro de Exercícios
+        let timerSeconds = 120;
+        let timerInterval = null;
+        function toggleTimer() {
+            const btn = document.getElementById('timer-btn');
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.innerText = 'Continuar Exercício';
+                btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-6 py-2.5 rounded-xl shadow-lg';
+            } else {
+                btn.innerText = 'Pausar';
+                btn.className = 'bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs px-6 py-2.5 rounded-xl shadow-lg';
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        updateTimerDisplay();
+                    } else {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        alert('Série de Treino Concluída! Descanse 45 segundos e inicie a próxima.');
+                        resetTimer();
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = 120;
+            updateTimerDisplay();
+            const btn = document.getElementById('timer-btn');
+            btn.innerText = 'Iniciar Exercício';
+            btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-6 py-2.5 rounded-xl shadow-lg';
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+            const s = (timerSeconds % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').innerText = `${m}:${s}`;
+        }
+
+        function startRoutine(level) {
+            switchTab('drills');
+            resetTimer();
+            toggleTimer();
+        }
+
+        // =========================================================================
+        // COMPUTER VISION & MEDIAPIPE REAL CAMERA TRACKING
+        // =========================================================================
+        let videoElement = null;
+        let canvasElement = null;
+        let canvasCtx = null;
+        let cameraInstance = null;
+        let poseDetector = null;
+        let showSkeleton = true;
+
+        function toggleSkeletonLines() {
+            showSkeleton = !showSkeleton;
+        }
+
+        function initPoseDetector() {
+            videoElement = document.getElementById('webcam');
+            canvasElement = document.getElementById('output_canvas');
+            canvasCtx = canvasElement.getContext('2d');
+
+            poseDetector = new Pose({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+            });
+
+            poseDetector.setOptions({
+                modelComplexity: 1,
+                smoothLandmarks: true,
+                minDetectionConfidence: 0.5,
+                minTrackingConfidence: 0.5
+            });
+
+            poseDetector.onResults(onPoseResults);
+        }
+
+        function startCamera() {
+            document.getElementById('camera-placeholder').classList.add('hidden');
+            videoElement.classList.remove('hidden');
+
+            if (!poseDetector) initPoseDetector();
+
+            cameraInstance = new Camera(videoElement, {
+                onFrame: async () => {
+                    await poseDetector.send({ image: videoElement });
+                },
+                width: 640,
+                height: 480
+            });
+
+            cameraInstance.start()
+                .then(() => {
+                    document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-emerald-500 inline-block animate-pulse';
+                    document.getElementById('status-text').innerText = 'IA Vision Ativa & Detectando Movimento';
+                })
+                .catch(err => {
+                    console.error("Erro na webcam: ", err);
+                    alert("Não foi possível acessar a webcam. Verifique as permissões no seu navegador.");
+                });
+        }
+
+        function stopCamera() {
+            if (cameraInstance) {
+                cameraInstance.stop();
+                cameraInstance = null;
+            }
+            document.getElementById('camera-placeholder').classList.remove('hidden');
+            document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-red-500 inline-block';
+            document.getElementById('status-text').innerText = 'Câmera Desativada';
+            
+            if (canvasCtx) {
+                canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            }
+        }
+
+        // Cálculo geométrico de ângulo entre 3 pontos (ex: Ombro -> Cotovelo -> Punho)
+        function calculateAngle(p1, p2, p3) {
+            const radians = Math.atan2(p3.y - p2.y, p3.x - p2.x) - Math.atan2(p1.y - p2.y, p1.x - p2.x);
+            let angle = Math.abs((radians * 180.0) / Math.PI);
+            if (angle > 180.0) angle = 360 - angle;
+            return Math.round(angle);
+        }
+
+        function updateTargetStroke() {
+            // Callback ao mudar a seleção do golpe
+        }
+
+        // Desenhar esqueleto e calcular os ângulos recebidos da câmera
+        function onPoseResults(results) {
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.poseLandmarks) {
+                const landmarks = results.poseLandmarks;
+
+                if (showSkeleton) {
+                    drawSkeletonLines(landmarks);
+                }
+
+                // Braço direito (IDs 12: ombro, 14: cotovelo, 16: punho)
+                const shoulder = landmarks[12];
+                const elbow = landmarks[14];
+                const wrist = landmarks[16];
+
+                const hip = landmarks[24];
+                const knee = landmarks[26];
+                const ankle = landmarks[28];
+
+                if (shoulder && elbow && wrist) {
+                    const elbowAngle = calculateAngle(shoulder, elbow, wrist);
+                    document.getElementById('elbow-angle-val').innerText = `${elbowAngle}°`;
+                    
+                    const percentage = Math.min(100, Math.max(0, (elbowAngle / 180) * 100));
+                    document.getElementById('elbow-bar').style.width = `${percentage}%`;
+
+                    let kneeAngle = 0;
+                    if (hip && knee && ankle) {
+                        kneeAngle = calculateAngle(hip, knee, ankle);
+                        document.getElementById('knee-angle-val').innerText = `${kneeAngle}°`;
+                        document.getElementById('knee-bar').style.width = `${Math.min(100, (kneeAngle / 180) * 100)}%`;
+                    }
+
+                    const selectedStroke = document.getElementById('selected-stroke-ai').value;
+                    evaluateLivePosture(selectedStroke, elbowAngle, kneeAngle);
+                }
+            }
+            canvasCtx.restore();
+        }
+
+        // Desenhar conexões de esqueleto no canvas da câmera
+        function drawSkeletonLines(landmarks) {
+            const connections = [
+                [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], // Braços
+                [11, 23], [12, 24], [23, 24], // Tronco
+                [23, 25], [25, 27], [24, 26], [26, 28] // Pernas
+            ];
+
+            canvasCtx.strokeStyle = '#3b82f6';
+            canvasCtx.lineWidth = 3;
+
+            connections.forEach(([i, j]) => {
+                const p1 = landmarks[i];
+                const p2 = landmarks[j];
+                if (p1 && p2 && p1.visibility > 0.4 && p2.visibility > 0.4) {
+                    canvasCtx.beginPath();
+                    canvasCtx.moveTo(p1.x * canvasElement.width, p1.y * canvasElement.height);
+                    canvasCtx.lineTo(p2.x * canvasElement.width, p2.y * canvasElement.height);
+                    canvasCtx.stroke();
+                }
+            });
+
+            // Desenhar pontos articulares
+            [12, 14, 16, 24, 26, 28].forEach(id => {
+                const lm = landmarks[id];
+                if (lm && lm.visibility > 0.4) {
+                    canvasCtx.beginPath();
+                    canvasCtx.arc(lm.x * canvasElement.width, lm.y * canvasElement.height, 6, 0, 2 * Math.PI);
+                    canvasCtx.fillStyle = '#10b981';
+                    canvasCtx.fill();
+                    canvasCtx.strokeStyle = '#ffffff';
+                    canvasCtx.lineWidth = 2;
+                    canvasCtx.stroke();
+                }
+            });
+        }
+
+        // Algoritmo de Avaliação de Movimento em Tempo Real
+        function evaluateLivePosture(stroke, elbowAngle, kneeAngle) {
+            const scoreElement = document.getElementById('posture-score');
+            const hintElement = document.getElementById('posture-hint');
+            const checklist = document.getElementById('ai-checklist');
+
+            let scoreText = 'Em Avaliação...';
+            let scoreColor = 'text-amber-400';
+            let feedback = '';
+            let tips = [];
+
+            if (stroke === 'forehand_drive' || stroke === 'forehand_loop') {
+                document.getElementById('elbow-target-hint').innerText = 'Alvo: 70° - 110°';
+                if (elbowAngle >= 70 && elbowAngle <= 110) {
+                    scoreText = 'EXCELENTE!';
+                    scoreColor = 'text-emerald-400';
+                    feedback = 'Flexão do cotovelo perfeita para rotação de Forehand!';
+                    tips = [
+                        '✓ Cotovelo mantido na distância ideal do tronco.',
+                        '✓ Mantenha a rotação do tronco acompanhando a batida.',
+                        '✓ Transferência de peso adequada.'
+                    ];
+                } else if (elbowAngle < 70) {
+                    scoreText = 'Cotovelo Muito Encolhido';
+                    scoreColor = 'text-red-400';
+                    feedback = 'Seu braço está muito colado ao corpo. Abra um pouco mais o antebraço.';
+                    tips = [
+                        '⚠️ Estenda o antebraço levemente no início do golpe.',
+                        '⚠️ Deixe o ombro relaxado.'
+                    ];
+                } else {
+                    scoreText = 'Braço Excessivamente Esticado';
+                    scoreColor = 'text-amber-400';
+                    feedback = 'Ângulo do cotovelo aberto (>110°). Você perderá velocidade de reação.';
+                    tips = [
+                        '⚠️ Dobre ligeiramente o cotovelo para criar o efeito de alavanca.',
+                        '⚠️ Use o antebraço como chicote.'
+                    ];
+                }
+            } else if (stroke === 'backhand_drive') {
+                document.getElementById('elbow-target-hint').innerText = 'Alvo: 60° - 90°';
+                if (elbowAngle >= 60 && elbowAngle <= 95) {
+                    scoreText = 'ÓTIMA POSIÇÃO!';
+                    scoreColor = 'text-emerald-400';
+                    feedback = 'Base de Backhand compacta e pronta para o disparo do antebraço.';
+                    tips = [
+                        '✓ Cotovelo servindo como pivô firme.',
+                        '✓ Use o pulso no momento final do impacto.'
+                    ];
+                } else {
+                    scoreText = 'Ajuste de Postura Necessário';
+                    scoreColor = 'text-amber-400';
+                    feedback = 'Posicione a raquete na frente do umbigo com o cotovelo apontando para baixo.';
+                    tips = [
+                        '⚠️ Não levante a asa do cotovelo para cima.',
+                        '⚠️ Recue a raquete para o centro do peito antes de acelerar.'
+                    ];
+                }
+            }
+
+            scoreElement.innerText = scoreText;
+            scoreElement.className = `text-2xl font-extrabold mt-1 ${scoreColor}`;
+            hintElement.innerText = feedback;
+
+            if (tips.length > 0) {
+                checklist.innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+            }
+        }
+
+        // =========================================================================
+        // PROCESSAMENTO DE UPLOAD DE FOTO / VÍDEO DO USUÁRIO
+        // =========================================================================
+        function handleMediaUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const imgPreview = document.getElementById('upload-img-preview');
+            const videoPreview = document.getElementById('upload-video-preview');
+            const placeholder = document.getElementById('upload-placeholder');
+            const controls = document.getElementById('media-controls');
+
+            placeholder.classList.add('hidden');
+            controls.classList.remove('hidden');
+
+            const fileUrl = URL.createObjectURL(file);
+
+            if (file.type.startsWith('image/')) {
+                videoPreview.classList.add('hidden');
+                imgPreview.classList.remove('hidden');
+                imgPreview.src = fileUrl;
+                document.getElementById('upload-status').innerText = 'Foto carregada. Clique em "Processar Quadro".';
+            } else if (file.type.startsWith('video/')) {
+                imgPreview.classList.add('hidden');
+                videoPreview.classList.remove('hidden');
+                videoPreview.src = fileUrl;
+                document.getElementById('upload-status').innerText = 'Vídeo carregado. Pause no momento do impacto e processe.';
+            }
+        }
+
+        function analyzeUploadedFrame() {
+            const imgPreview = document.getElementById('upload-img-preview');
+            const videoPreview = document.getElementById('upload-video-preview');
+            const uploadCanvas = document.getElementById('upload_canvas');
+            const ctx = uploadCanvas.getContext('2d');
+
+            let sourceEl = null;
+            if (!imgPreview.classList.contains('hidden')) {
+                sourceEl = imgPreview;
+            } else if (!videoPreview.classList.contains('hidden')) {
+                sourceEl = videoPreview;
+            }
+
+            if (!sourceEl) return;
+
+            // Instancia pose única para o quadro
+            const singlePose = new Pose({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+            });
+
+            singlePose.setOptions({
+                modelComplexity: 1,
+                smoothLandmarks: false,
+                minDetectionConfidence: 0.3
+            });
+
+            singlePose.onResults((results) => {
+                ctx.clearRect(0, 0, uploadCanvas.width, uploadCanvas.height);
+                ctx.drawImage(results.image, 0, 0, uploadCanvas.width, uploadCanvas.height);
+
+                if (results.poseLandmarks) {
+                    const lm = results.poseLandmarks;
+                    const shoulder = lm[12];
+                    const elbow = lm[14];
+                    const wrist = lm[16];
+                    const hip = lm[24];
+                    const knee = lm[26];
+                    const ankle = lm[28];
+
+                    if (shoulder && elbow && wrist) {
+                        const elbowAngle = calculateAngle(shoulder, elbow, wrist);
+                        document.getElementById('upload-elbow-val').innerText = `${elbowAngle}°`;
+
+                        let kneeAngle = 'N/A';
+                        if (hip && knee && ankle) {
+                            kneeAngle = `${calculateAngle(hip, knee, ankle)}°`;
+                        }
+                        document.getElementById('upload-knee-val').innerText = kneeAngle;
+
+                        let score = '8.5 / 10 - Boa Postura';
+                        let desc = 'O ângulo de cotovelo detectado no arquivo demonstra boa preparação para batida de Forehand Drive.';
+
+                        if (elbowAngle < 65) {
+                            score = '6.0 / 10 - Cotovelo Muito Fechado';
+                            desc = 'No momento registrado, seu cotovelo está muito recolhido em direção ao corpo. Tente abrir o braço ligeiramente antes do impacto.';
+                        } else if (elbowAngle > 120) {
+                            score = '6.5 / 10 - Braço Esticado Demais';
+                            desc = 'O movimento registrado possui o braço quase reto, o que prejudica o controle da bolinha.';
+                        }
+
+                        document.getElementById('upload-score-val').innerText = score;
+                        document.getElementById('upload-feedback-text').innerText = desc;
+
+                        // Desenhar linhas no upload canvas
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 4;
+                        [ [12, 14], [14, 16], [24, 26], [26, 28] ].forEach(([i, j]) => {
+                            if (lm[i] && lm[j]) {
+                                ctx.beginPath();
+                                ctx.moveTo(lm[i].x * uploadCanvas.width, lm[i].y * uploadCanvas.height);
+                                ctx.lineTo(lm[j].x * uploadCanvas.width, lm[j].y * uploadCanvas.height);
+                                ctx.stroke();
+                            }
+                        });
+                    } else {
+                        document.getElementById('upload-feedback-text').innerText = 'Pessoa não encontrada no quadro. Certifique-se de que o corpo está visível na foto ou vídeo.';
+                    }
+                }
+            });
+
+            singlePose.send({ image: sourceEl });
+        }
+
+        // Inicializar a aplicação ao carregar
+        window.onload = function() {
+            renderMovements();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
